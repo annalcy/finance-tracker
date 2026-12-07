@@ -376,6 +376,7 @@ h3 {font-size:18px;font-weight:500;line-height:1.5}
 .overview-category-heading {display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0 16px}
 .overview-category-heading h3 {font-size:19px}
 .overview-breakdowns .form-card {padding:22px 24px}
+.overview-client-income {margin-bottom:22px}
 .category-panel-title {display:flex;align-items:center;gap:10px;margin-bottom:23px}
 .category-panel-title h3 {margin:0;font-size:16px}
 .category-mark {display:flex;justify-content:center;align-items:center;width:28px;height:28px;border-radius:6px;font-size:19px}
@@ -550,6 +551,7 @@ h3 {font-size:18px;font-weight:500;line-height:1.5}
 .metrics {margin-bottom:17px}
 .os-money-summary {margin-bottom:19px}
 .monthly-breakdowns {gap:17px}
+.overview-client-income {margin-bottom:17px}
 .overview-category-heading {margin:3px 0 12px}
 .overview-breakdowns .form-card {padding:18px 20px}
 .category-panel-title {margin-bottom:17px}

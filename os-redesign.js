@@ -229,14 +229,31 @@ function osViewMonthRecords() {
   document.getElementById('f-month-filter').value = osMonthKey(selYear, selMonth);
   renderRecords();
 }
+function osBreakdownHTML(sorted, type, limit, emptyText, moreLabel) {
+  const total = sorted.reduce((sum,[,amount])=>sum+amount,0);
+  const row = ([label,amount]) => `<div class="month-category"><div><span>${osEscape(label)}</span><strong><small>${total?Math.round(amount/total*100):0}%</small> ${osCurrency(amount)}</strong></div><div class="quiet-progress"><span style="width:${total?amount/total*100:0}%;background:var(--${type==='income'?'accent-soft':'negative-soft'})"></span></div></div>`;
+  if (!sorted.length) return '<p class="no-entries">'+emptyText+'</p>';
+  return sorted.slice(0,limit).map(row).join('')+(sorted.length>limit?`<details class="category-more"><summary>Show ${sorted.length-limit} more ${moreLabel}</summary>${sorted.slice(limit).map(row).join('')}</details>`:'');
+}
 function osCategoryHTML(entries, type, limit = Infinity) {
   const totals = new Map();
   entries.filter(e=>e.type===type).forEach(e=>totals.set(e.cat||'Uncategorised',(totals.get(e.cat||'Uncategorised')||0)+Number(e.amount||0)));
-  const sorted = [...totals].sort((a,b)=>b[1]-a[1]);
-  const total = sorted.reduce((sum,[,amount])=>sum+amount,0);
-  const row = ([cat,amount]) => `<div class="month-category"><div><span>${osEscape(cat)}</span><strong><small>${total?Math.round(amount/total*100):0}%</small> ${osCurrency(amount)}</strong></div><div class="quiet-progress"><span style="width:${total?amount/total*100:0}%;background:var(--${type==='income'?'accent-soft':'negative-soft'})"></span></div></div>`;
-  if (!sorted.length) return '<p class="no-entries">No '+type+' logged in this period.</p>';
-  return sorted.slice(0,limit).map(row).join('')+(sorted.length>limit?`<details class="category-more"><summary>Show ${sorted.length-limit} more categories</summary>${sorted.slice(limit).map(row).join('')}</details>`:'');
+  return osBreakdownHTML([...totals].sort((a,b)=>b[1]-a[1]),type,limit,'No '+type+' logged in this period.','categories');
+}
+// Income totals per client, largest first. Income without a client is grouped as "No client / personal".
+function osIncomeByClient(entries, normalize = name => String(name||'').trim()) {
+  const totals = new Map();
+  for (const entry of entries) {
+    if (entry.type!=='income') continue;
+    const name = normalize(entry.client);
+    const label = osIsPersonalClient(name) ? 'No client / personal' : name;
+    totals.set(label,(totals.get(label)||0)+(Number(entry.amount)||0));
+  }
+  return [...totals].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+}
+function osClientIncomeHTML(entries, limit = Infinity) {
+  const normalize = typeof normalizeClientName==='function' ? normalizeClientName : undefined;
+  return osBreakdownHTML(osIncomeByClient(entries,normalize),'income',limit,'No income logged in this period.','clients');
 }
 function renderMonthlyReport() {
   const entries = osMonthlyEntries(getEntries(),selYear,selMonth);
@@ -301,7 +318,7 @@ function renderMoneyOverview() {
   monthPills.style.display = monthly ? '' : 'none';
   monthPills.innerHTML = MONTHS.map((name,month)=>`<button class="pill${month===selMonth?' active':''}" onclick="selMonth=${month};renderMoneyOverview()">${name}</button>`).join('');
   document.getElementById('metrics').innerHTML = `<div class="metric"><div class="metric-label">Income</div><div class="metric-value">${osCurrency(totals.income)}</div></div><div class="metric"><div class="metric-label">Expenses</div><div class="metric-value">${osCurrency(totals.expense)}</div></div><div class="metric"><div class="metric-label">Net</div><div class="metric-value${totals.income<totals.expense?' negative':''}">${osCurrency(totals.income-totals.expense)}</div></div>`;
-  document.getElementById('overview-categories').innerHTML = `<div class="overview-category-heading"><h3>Inside your money</h3><span class="muted">${osEscape(caption)} · ${scoped.length.toLocaleString()} records</span></div><div class="monthly-breakdowns overview-breakdowns"><section class="form-card"><div class="category-panel-title"><span class="category-mark expense-mark">↗</span><h3>Spending by category</h3></div>${osCategoryHTML(scoped,'expense',6)}</section><section class="form-card"><div class="category-panel-title"><span class="category-mark income-mark">↙</span><h3>Income by category</h3></div>${osCategoryHTML(scoped,'income',6)}</section></div>`;
+  document.getElementById('overview-categories').innerHTML = `<div class="overview-category-heading"><h3>Inside your money</h3><span class="muted">${osEscape(caption)} · ${scoped.length.toLocaleString()} records</span></div><div class="overview-breakdowns overview-client-income"><section class="form-card"><div class="category-panel-title"><span class="category-mark income-mark">↙</span><h3>Income by client</h3></div>${osClientIncomeHTML(scoped,8)}</section></div><div class="monthly-breakdowns overview-breakdowns"><section class="form-card"><div class="category-panel-title"><span class="category-mark expense-mark">↗</span><h3>Spending by category</h3></div>${osCategoryHTML(scoped,'expense',6)}</section><section class="form-card"><div class="category-panel-title"><span class="category-mark income-mark">↙</span><h3>Income by category</h3></div>${osCategoryHTML(scoped,'income',6)}</section></div>`;
   document.getElementById('overview-entries-title').textContent = monthly ? 'Entries this month' : all ? 'Latest entries · all time' : `Latest entries · ${selYear}`;
   const visible = monthly ? scoped : scoped.slice(0,20);
   document.getElementById('recent-entries').innerHTML = visible.length ? visible.map(entryHTML).join('') : '<div class="no-entries">No entries in this period. Choose another month or year to explore your history.</div>';
@@ -461,5 +478,5 @@ function renderClientHealthCards() {
   el.innerHTML = osClientCardsHTML(cards);
 }
 if (typeof module !== 'undefined' && module.exports) {
-  Object.assign(module.exports,{osClientWorkModel,osClientHealthModel,osClientIcon,osIsPersonalClient});
+  Object.assign(module.exports,{osIncomeByClient,osClientWorkModel,osClientHealthModel,osClientIcon,osIsPersonalClient});
 }
